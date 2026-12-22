@@ -38,7 +38,7 @@ struct AssistantView: View {
             Group {
                 switch tab {
                 case .review: ReviewTab(assistant: assistant)
-                case .rewrite: RewriteTab(assistant: assistant)
+                case .rewrite: RewriteTab(assistant: assistant, onClose: onClose)
                 case .tone: ToneTab(assistant: assistant)
                 }
             }
@@ -134,6 +134,7 @@ private struct SuggestionRow: View {
 
 private struct RewriteTab: View {
     let assistant: WritingAssistant
+    let onClose: () -> Void
     @State private var request = ""
     @State private var source: (range: NSRange, text: String)?
     @State private var result: String?
@@ -217,10 +218,8 @@ private struct RewriteTab: View {
     private func replace(with text: String) {
         guard let source else { return }
         Task {
-            if await assistant.apply(source.range, original: source.text, replacement: text) {
-                result = nil
-                self.source = nil
-            }
+            // Stays open when the edit fails, to show why.
+            if await assistant.apply(source.range, original: source.text, replacement: text) { onClose() }
         }
     }
 }

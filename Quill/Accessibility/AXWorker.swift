@@ -31,8 +31,19 @@ actor AXWorker {
         AXElement.application(pid).set("AXManualAccessibility", kCFBooleanTrue)
     }
 
-    /// - Parameter app: the app's name, for the log.
-    func readField(pid: pid_t, app: String) -> FieldSnapshot? {
+    /// - Parameters:
+    ///   - app: the app's name, for the log.
+    ///   - kept: a field to read when no text field is focused.
+    func readField(pid: pid_t, app: String, keeping kept: AXElement? = nil) -> FieldSnapshot? {
+        if let field = readFocusedField(pid: pid, app: app) { return field }
+        guard let kept, let field = read(kept, pid: pid, app: app) else { return nil }
+        Diagnostics.log.write(
+            .info, "Field", "\(app): focus was lost, kept the field for the open panel", atMostEvery: Diagnostics.repeatInterval
+        )
+        return field
+    }
+
+    private func readFocusedField(pid: pid_t, app: String) -> FieldSnapshot? {
         let focused = AXElement.application(pid).read(kAXFocusedUIElementAttribute)
         guard let element = focused.value.flatMap(AXElement.init(value:)) else {
             // No focused element is normal. An app that does not answer is not.
@@ -41,10 +52,17 @@ actor AXWorker {
             }
             return nil
         }
+        return read(element, pid: pid, app: app)
+    }
+
+    private func read(_ element: AXElement, pid: pid_t, app: String) -> FieldSnapshot? {
         guard let context = context(for: element) else { return nil }
         let value = element.read(kAXValueAttribute)
         guard var text = value.value as? String else {
-            logProblem("Field", "\(app): text field without readable text (AXError \(value.status.rawValue))")
+            // A field that was just removed is not a problem.
+            if value.status != .invalidUIElement {
+                logProblem("Field", "\(app): text field without readable text (AXError \(value.status.rawValue))")
+            }
             return nil
         }
         guard text.utf16.count <= Self.maximumLength else {
