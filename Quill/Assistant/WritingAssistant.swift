@@ -118,7 +118,9 @@ final class WritingAssistant {
         let name = app.localizedName ?? "Unknown app"
         guard readTask == nil else { needsAnotherRead = true; return }
         readTask = Task {
-            let snapshot = await worker.readField(pid: pid, app: name)
+            // Slack and others report no focused field once the panel is clicked.
+            let kept = overlay.isAssistantOpen ? field?.element : nil
+            let snapshot = await worker.readField(pid: pid, app: name, keeping: kept)
             readTask = nil
             if pid == tracker.app?.processIdentifier, !isApplying { received(snapshot) }
             if needsAnotherRead { needsAnotherRead = false; read() }
@@ -127,7 +129,12 @@ final class WritingAssistant {
 
     private func received(_ snapshot: FieldSnapshot?) {
         guard let snapshot else {
-            if field != nil { leaveField() }
+            if field != nil {
+                if overlay.isAssistantOpen {
+                    Diagnostics.log.write(.info, "Field", "\(appName): the field is gone, closing the panel")
+                }
+                leaveField()
+            }
             return
         }
         let isNewField = snapshot.element != field?.element
@@ -342,7 +349,7 @@ final class WritingAssistant {
             notice = "\(appName) refused the edit. The fix is on your clipboard."
         }
         let message = notice
-        if let fresh = await worker.readField(pid: field.pid, app: appName) { received(fresh) }
+        if let fresh = await worker.readField(pid: field.pid, app: appName, keeping: field.element) { received(fresh) }
         notice = message
         lastEdit = .now - .seconds(1)
         refresh()
