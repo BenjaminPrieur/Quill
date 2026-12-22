@@ -25,7 +25,7 @@ final class MonitoringViewModel {
                 $0.timestamp >= startDate
             }
         }
-        metrics = (try? modelContext.fetch(metricDescriptor)) ?? []
+        metrics = Diagnostics.attempt("History", "Reading checks") { try modelContext.fetch(metricDescriptor) } ?? []
 
         // Fetch GrammarErrors for acceptance tracking
         var errorDescriptor = FetchDescriptor<GrammarError>(
@@ -36,7 +36,7 @@ final class MonitoringViewModel {
                 $0.timestamp >= startDate
             }
         }
-        errors = (try? modelContext.fetch(errorDescriptor)) ?? []
+        errors = Diagnostics.attempt("History", "Reading history") { try modelContext.fetch(errorDescriptor) } ?? []
     }
 
     // MARK: - Latency Stats

@@ -69,6 +69,13 @@ struct WritingModel: Sendable {
     enum Status: Equatable {
         case ready
         case unavailable(String)
+
+        var summary: String {
+            switch self {
+            case .ready: "ready"
+            case .unavailable(let reason): reason
+            }
+        }
     }
 
     private var model: SystemLanguageModel { SystemLanguageModel(guardrails: .permissiveContentTransformations) }

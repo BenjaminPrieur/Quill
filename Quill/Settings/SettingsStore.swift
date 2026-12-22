@@ -59,7 +59,7 @@ final class SettingsStore {
                 do {
                     if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                 } catch {
-                    qlog("[Settings] Launch at login failed: \(error.localizedDescription)")
+                    Diagnostics.log.write(.error, "Settings", "Open at login failed: \(ErrorSummary.describe(error))")
                 }
             }
         }

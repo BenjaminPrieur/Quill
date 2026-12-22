@@ -21,8 +21,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let state = AppState()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Diagnostics.log.write(
+            .info, "App", "Quill \(Diagnostics.version) started on macOS \(ProcessInfo.processInfo.operatingSystemVersionString), "
+                + "accessibility \(AXIsProcessTrusted() ? "granted" : "missing"), model: \(state.assistant.model.status.summary)"
+        )
+        Task {
+            await Diagnostics.recordNewCrashes()
+            // macOS can take a while to write the report of the crash that led to this launch.
+            try? await Task.sleep(for: .seconds(60))
+            await Diagnostics.recordNewCrashes()
+        }
         KeyboardShortcuts.onKeyUp(for: .togglePanel) { [state] in state.assistant.overlay.toggleAssistant() }
-        TestHooks.listen(state.assistant.overlay)
+        TestHooks.listen(state)
         if AXIsProcessTrusted() {
             state.assistant.start()
         } else {
@@ -33,6 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 state.assistant.start()
             }
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Diagnostics.log.write(.info, "App", "Quit")
     }
 }
 

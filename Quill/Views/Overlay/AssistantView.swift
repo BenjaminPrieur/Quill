@@ -206,7 +206,8 @@ private struct RewriteTab: View {
         result = nil
         failure = nil
         task = Task {
-            let output = try? await rewrite(target.text)
+            var output: String?
+            do { output = try await rewrite(target.text) } catch { assistant.logModelFailure("Rewriting", error) }
             guard !Task.isCancelled else { return }
             task = nil
             if let output, !output.isEmpty { result = output } else { failure = "That did not work. Try another option." }
@@ -256,7 +257,8 @@ private struct ToneTab: View {
             failed = false
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled, text.split(whereSeparator: \.isWhitespace).count >= 6 else { return }
-            let result = try? await assistant.model.tone(of: text)
+            var result: ToneReading?
+            do { result = try await assistant.model.tone(of: text) } catch { assistant.logModelFailure("Reading the tone", error) }
             guard !Task.isCancelled else { return }
             reading = result
             failed = result == nil

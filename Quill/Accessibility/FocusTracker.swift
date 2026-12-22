@@ -7,6 +7,8 @@ final class FocusTracker {
     enum Event { case appChanged, content, moved, scrolled }
 
     var onEvent: ((Event) -> Void)?
+    /// Something could not be followed in the current app.
+    var onProblem: ((String) -> Void)?
     private(set) var app: NSRunningApplication?
 
     private let worker: AXWorker
@@ -66,7 +68,9 @@ final class FocusTracker {
             let name = name as String
             MainActor.assumeIsolated { tracker.received(name) }
         }
-        if AXObserverCreate(pid, callback, &created) == .success, let created {
+        let status = AXObserverCreate(pid, callback, &created)
+        if status != .success { onProblem?("cannot observe the app (AXError \(status.rawValue))") }
+        if status == .success, let created {
             observer = created
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
             let element = AXElement.application(pid)
@@ -104,7 +108,10 @@ final class FocusTracker {
 
     private func observe(_ name: String, on element: AXElement) {
         guard let observer else { return }
-        AXObserverAddNotification(observer, element.raw, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+        let status = AXObserverAddNotification(observer, element.raw, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+        if status != .success, status != .notificationAlreadyRegistered {
+            onProblem?("cannot observe \(name) (AXError \(status.rawValue))")
+        }
     }
 
     private func received(_ name: String) {

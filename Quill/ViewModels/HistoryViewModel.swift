@@ -58,7 +58,7 @@ final class HistoryViewModel {
             }
         }
 
-        errors = (try? modelContext.fetch(descriptor)) ?? []
+        errors = Diagnostics.attempt("History", "Reading history") { try modelContext.fetch(descriptor) } ?? []
 
         // Apply search filter in memory
         if !searchText.isEmpty {
@@ -111,7 +111,7 @@ final class HistoryViewModel {
 
     func deleteError(_ error: GrammarError) {
         modelContext.delete(error)
-        try? modelContext.save()
+        _ = Diagnostics.attempt("History", "Deleting an entry") { try modelContext.save() }
         fetchErrors()
     }
 }

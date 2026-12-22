@@ -22,15 +22,26 @@ enum TestHooks {
         #endif
     }
 
-    /// Lets a test script show a card without moving the real mouse.
-    static func listen(_ overlay: OverlayController) {
+    /// Lets a test script show a card, accept everything or export without moving the real mouse.
+    static func listen(_ state: AppState) {
         #if DEBUG
         guard targetApp != nil else { return }
         DistributedNotificationCenter.default().addObserver(
             forName: .init("com.bprieur.Quill.test.hover"), object: nil, queue: .main
-        ) { [weak overlay] note in
+        ) { note in
             let index = (note.object as? String).flatMap(Int.init) ?? 0
-            MainActor.assumeIsolated { overlay?.hover(index) }
+            MainActor.assumeIsolated { state.assistant.overlay.hover(index) }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.bprieur.Quill.test.acceptAll"), object: nil, queue: .main
+        ) { _ in
+            Task { @MainActor in await state.assistant.acceptAll() }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.bprieur.Quill.test.export"), object: nil, queue: .main
+        ) { note in
+            guard let path = note.object as? String else { return }
+            Task { @MainActor in try? await Diagnostics.export(state, to: URL(filePath: path)) }
         }
         #endif
     }

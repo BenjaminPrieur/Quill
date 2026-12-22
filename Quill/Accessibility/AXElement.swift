@@ -15,18 +15,27 @@ struct AXElement: @unchecked Sendable, Equatable {
 
     // MARK: - Reading
 
-    func value(_ attribute: String) -> CFTypeRef? {
+    func value(_ attribute: String) -> CFTypeRef? { read(attribute).value }
+
+    /// The value with the reason it is missing, for logging.
+    func read(_ attribute: String) -> (value: CFTypeRef?, status: AXError) {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(raw, attribute as CFString, &value) == .success else { return nil }
-        return value
+        let status = AXUIElementCopyAttributeValue(raw, attribute as CFString, &value)
+        return (status == .success ? value : nil, status)
     }
 
     func string(_ attribute: String) -> String? { value(attribute) as? String }
 
     func element(_ attribute: String) -> AXElement? {
-        guard let value = value(attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return AXElement(raw: value as! AXUIElement)
+        value(attribute).flatMap(Self.init(value:))
     }
+
+    init?(value: CFTypeRef) {
+        guard CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        raw = value as! AXUIElement
+    }
+
+    init(raw: AXUIElement) { self.raw = raw }
 
     var role: String? { string(kAXRoleAttribute) }
     var subrole: String? { string(kAXSubroleAttribute) }

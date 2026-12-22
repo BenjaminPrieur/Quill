@@ -32,7 +32,7 @@ struct MenuBarView: View {
         Button("Settings…") { state.showSettings() }.keyboardShortcut(",")
         Divider()
 
-        Button("Open Log File") { NSWorkspace.shared.open(URL(fileURLWithPath: QuillLogger.shared.logFilePath)) }
+        Button("Export Diagnostics…") { Diagnostics.askAndExport(state) }
         Button("Quit Quill") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 
