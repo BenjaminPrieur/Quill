@@ -13,6 +13,6 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAccessibilityUsageDescription</key>
-	<string>Quill needs Accessibility access to read text from other applications and provide grammar corrections.</string>
+	<string>Quill reads the text field you are typing in to suggest corrections, and applies the ones you accept.</string>
 </dict>
 </plist>

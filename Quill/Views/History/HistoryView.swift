@@ -1,11 +1,24 @@
+import QuillCore
 import SwiftUI
 import SwiftData
 
 struct HistoryContainerView: View {
     @Environment(\.modelContext) private var modelContext
+    @State private var viewModel: HistoryViewModel?
 
     var body: some View {
-        HistoryTabsView(viewModel: HistoryViewModel(modelContext: modelContext))
+        Group {
+            if let viewModel {
+                HistoryTabsView(viewModel: viewModel)
+            } else {
+                ProgressView()
+            }
+        }
+        .onAppear {
+            if viewModel == nil {
+                viewModel = HistoryViewModel(modelContext: modelContext)
+            }
+        }
     }
 }
 
@@ -22,6 +35,11 @@ struct HistoryTabsView: View {
             StatsView(viewModel: viewModel)
                 .tabItem {
                     Label("Statistics", systemImage: "chart.bar.fill")
+                }
+
+            MonitoringContainerView()
+                .tabItem {
+                    Label("Monitoring", systemImage: "gauge.with.dots.needle.33percent")
                 }
         }
     }

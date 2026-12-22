@@ -1,0 +1,3 @@
+// A stable signature keeps the Accessibility permission across rebuilds.
+// Put your team in Config/Local.xcconfig (not committed): DEVELOPMENT_TEAM = XXXXXXXXXX
+#include? "Local.xcconfig"

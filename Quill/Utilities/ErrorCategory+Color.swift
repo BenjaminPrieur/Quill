@@ -1,13 +1,15 @@
+import QuillCore
 import SwiftUI
 
 extension ErrorCategory {
     var swiftUIColor: Color {
         switch self {
-        case .grammar: .red
-        case .spelling: .orange
-        case .style: .blue
+        case .grammar, .spelling: .red
+        case .punctuation: .orange
+        case .style, .rephrase: .blue
         case .wordChoice: .purple
-        case .rephrase: .green
         }
     }
+
+    var nsColor: NSColor { NSColor(swiftUIColor) }
 }

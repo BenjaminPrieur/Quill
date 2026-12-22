@@ -1,137 +1,50 @@
 import SwiftUI
 
 struct MenuBarView: View {
-    let ollamaService: OllamaService
-    let grammarCheckService: GrammarCheckService
-    let accessibilityService: AccessibilityService
-    let overlayController: ErrorOverlayController
-    let onTogglePanel: () -> Void
-    let onShowHistory: () -> Void
+    let state: AppState
+
+    private var assistant: WritingAssistant { state.assistant }
+    private var settings: SettingsStore { state.settings }
 
     var body: some View {
-        ollamaStatusItem
-        monitoringStatusItem
-
+        Text(status)
         Divider()
 
-        Toggle("Enable Grammar Checking", isOn: Binding(
-            get: { grammarCheckService.isEnabled },
-            set: { newValue in
-                grammarCheckService.isEnabled = newValue
-                if newValue {
-                    grammarCheckService.start()
-                } else {
-                    grammarCheckService.stop()
-                }
-            }
-        ))
-
-        Button("Check Now") {
-            Task {
-                await grammarCheckService.checkCurrentText()
-            }
+        if !assistant.isTrusted {
+            Button("Finish Setup…") { state.showOnboarding() }
         }
-
+        Toggle("Check My Writing", isOn: Binding(get: { settings.isEnabled }, set: { settings.isEnabled = $0 }))
+        if settings.isPaused {
+            Button("Resume") { settings.pausedUntil = nil }
+        } else {
+            Button("Pause for 1 Hour") { settings.pausedUntil = .now + 3_600 }
+        }
+        if let id = assistant.bundleID {
+            Toggle("Check in \(assistant.appName)", isOn: Binding(
+                get: { !settings.disabledApps.contains(id) },
+                set: { if $0 { settings.disabledApps.remove(id) } else { settings.disabledApps.insert(id) } }
+            ))
+        }
         Divider()
 
-        Button("Show Corrections Panel") {
-            onTogglePanel()
-        }
-        .keyboardShortcut("g", modifiers: [.command, .shift])
-
-        Button("Error History") {
-            onShowHistory()
-        }
-
+        Button("Open Assistant") { assistant.overlay.openAssistant() }.disabled(assistant.field == nil)
+        Button("Writing History…") { state.showHistory() }
+        Button("Settings…") { state.showSettings() }.keyboardShortcut(",")
         Divider()
 
-        Button("Test Overlay") {
-            overlayController.showTestHighlight()
-        }
-
-        Menu("Blacklisted Apps") {
-            let sortedIDs = accessibilityService.blacklistedBundleIDs.sorted()
-            if sortedIDs.isEmpty {
-                Text("No blacklisted apps")
-            } else {
-                ForEach(sortedIDs, id: \.self) { bundleID in
-                    Button("Remove: \(bundleID)") {
-                        accessibilityService.blacklistedBundleIDs.remove(bundleID)
-                    }
-                }
-            }
-
-            Divider()
-
-            if let frontApp = NSWorkspace.shared.frontmostApplication,
-               let bundleID = frontApp.bundleIdentifier,
-               bundleID != Bundle.main.bundleIdentifier {
-                Button("Blacklist \(frontApp.localizedName ?? bundleID)") {
-                    accessibilityService.blacklistedBundleIDs.insert(bundleID)
-                }
-            }
-        }
-
-        Menu("Recent Logs") {
-            let logs = QuillLogger.shared.recentLogs
-            if logs.isEmpty {
-                Text("No logs yet")
-            } else {
-                ForEach(Array(logs.suffix(10).enumerated()), id: \.offset) { _, log in
-                    Text(log).font(.caption)
-                }
-            }
-
-            Divider()
-
-            Button("Open Log File") {
-                NSWorkspace.shared.open(URL(fileURLWithPath: QuillLogger.shared.logFilePath))
-            }
-        }
-
-        Divider()
-
-        Button("Quit Quill") {
-            NSApplication.shared.terminate(nil)
-        }
-        .keyboardShortcut("q")
+        Button("Open Log File") { NSWorkspace.shared.open(URL(fileURLWithPath: QuillLogger.shared.logFilePath)) }
+        Button("Quit Quill") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 
-    @ViewBuilder
-    private var ollamaStatusItem: some View {
-        let (statusText, statusColor) = ollamaStatusInfo
-        HStack {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 8, height: 8)
-            Text(statusText)
+    private var status: String {
+        if !assistant.isTrusted { return "Accessibility access needed" }
+        if !settings.isEnabled { return "Off" }
+        if let until = settings.pausedUntil, settings.isPaused {
+            return "Paused until \(until.formatted(date: .omitted, time: .shortened))"
         }
-    }
-
-    @ViewBuilder
-    private var monitoringStatusItem: some View {
-        if grammarCheckService.isChecking {
-            HStack {
-                ProgressView().controlSize(.small)
-                Text("Checking...")
-            }
-        } else if let error = grammarCheckService.lastError {
-            Text("Error: \(error)")
-                .foregroundStyle(.red)
-        } else if !grammarCheckService.corrections.isEmpty {
-            Text("Last: \(grammarCheckService.corrections.count) corrections found")
-        } else if accessibilityService.isMonitoring {
-            Text("Monitoring: \(accessibilityService.currentText.prefix(30))...")
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var ollamaStatusInfo: (String, Color) {
-        switch ollamaService.status {
-        case .available: ("Ollama: Connected", .green)
-        case .unavailable: ("Ollama: Unavailable", .red)
-        case .checking: ("Ollama: Checking...", .yellow)
-        case .unknown: ("Ollama: Unknown", .gray)
-        }
+        if case .unavailable(let reason) = assistant.model.status { return "Spelling only: \(reason)" }
+        guard assistant.field != nil else { return "Ready" }
+        let count = assistant.suggestions.count
+        return count == 0 ? "No issues in \(assistant.appName)" : "\(count) suggestion\(count == 1 ? "" : "s") in \(assistant.appName)"
     }
 }
