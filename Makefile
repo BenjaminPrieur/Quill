@@ -25,6 +25,8 @@ build: generate
 # Install to /Applications
 install: build
 	@echo "Installing $(APP_NAME) to $(INSTALL_DIR)..."
+	@# Quit the running copy, or "open" would only bring the old version forward
+	@pkill -x "$(APP_NAME)" && sleep 1 || true
 	@rm -rf "$(INSTALLED_APP)"
 	@cp -R "$(APP_PATH)" "$(INSTALLED_APP)"
 	@xattr -cr "$(INSTALLED_APP)"

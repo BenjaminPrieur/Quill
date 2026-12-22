@@ -34,13 +34,27 @@ struct OnboardingView: View {
             systemImage: "hand.raised.fill", title: "Allow Accessibility Access",
             description: "Quill needs it to read the text field you are typing in and to apply the fixes you accept. Password fields are never read."
         ) {
-            Button("Open System Settings") {
-                // String value of kAXTrustedCheckOptionPrompt, which Swift 6 sees as unsafe global state.
-                AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-            }
+            Button("Open System Settings", action: openAccessibilitySettings)
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             Label("Waiting for access…", systemImage: "clock").font(.caption).foregroundStyle(.secondary)
+            Text(settingsHint).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+    }
+
+    private var settingsHint: String {
+        // macOS 27 renamed the Accessibility page.
+        let page = if #available(macOS 27, *) { "System & App Protection Override" } else { "Accessibility" }
+        return "Allow Quill under “\(page)”.\nAlready there? Remove it with −, then add it again."
+    }
+
+    private func openAccessibilitySettings() {
+        // Adds Quill to the list. macOS shows its own prompt only the first time, so the
+        // settings page is always opened as well.
+        // The key is the value of kAXTrustedCheckOptionPrompt, which Swift 6 sees as unsafe global state.
+        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
     }
 
