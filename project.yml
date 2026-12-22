@@ -2,12 +2,18 @@ name: Quill
 options:
   bundleIdPrefix: com.bprieur
   deploymentTarget:
-    macOS: "15.0"
+    macOS: "26.0"
   xcodeVersion: "16.0"
   createIntermediateGroups: true
   groupSortPosition: top
 
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+
 packages:
+  QuillCore:
+    path: Packages/QuillCore
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: "2.0.0"
@@ -29,7 +35,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Quill/Quill.entitlements
         GENERATE_INFOPLIST_FILE: false
         SWIFT_VERSION: "6.0"
-        MACOSX_DEPLOYMENT_TARGET: "15.0"
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
         CODE_SIGN_STYLE: Automatic
     dependencies:
       - package: KeyboardShortcuts
+      - package: QuillCore

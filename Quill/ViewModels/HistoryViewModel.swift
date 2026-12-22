@@ -1,3 +1,4 @@
+import QuillCore
 import Foundation
 import SwiftData
 

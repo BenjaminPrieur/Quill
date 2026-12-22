@@ -2,3 +2,5 @@ build
 .claude/settings.local.json
 
 **/xcuserdata
+Config/Local.xcconfig
+.build

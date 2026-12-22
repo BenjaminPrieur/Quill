@@ -1,3 +1,4 @@
+import QuillCore
 import Foundation
 import SwiftData
 
@@ -11,6 +12,7 @@ final class GrammarError {
     var sourceApp: String
     var timestamp: Date
     var wasAccepted: Bool
+    var wasDismissed: Bool
 
     var category: ErrorCategory {
         get { ErrorCategory(rawValue: categoryRaw) ?? .grammar }
@@ -32,5 +34,6 @@ final class GrammarError {
         self.sourceApp = sourceApp
         self.timestamp = Date()
         self.wasAccepted = false
+        self.wasDismissed = false
     }
 }

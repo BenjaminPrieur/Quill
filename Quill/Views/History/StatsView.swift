@@ -1,3 +1,4 @@
+import QuillCore
 import SwiftUI
 import Charts
 
