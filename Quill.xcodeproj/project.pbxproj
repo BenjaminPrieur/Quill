@@ -37,6 +37,7 @@
 		9AA64A0251A4F3BFABFB5016 /* QuillCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0960DF2443A248E3F87C58EF /* QuillCore */; };
 		A06D3350FDEB075085DFDD0A /* SpellEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1842AC875701D2A747B3B69E /* SpellEngine.swift */; };
 		B0EA2C8C38D7EC013DF55067 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 48E495469274BFAC94820BC2 /* KeyboardShortcuts */; };
+		C8C3210A5EEB8BCF7FE11149 /* RewriteExamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39490C1F09408FE4732F8F29 /* RewriteExamples.swift */; };
 		CAB18410CDEEED57D13D0F7B /* AXWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2FEB2FB8C51CFE8B0224F91 /* AXWorker.swift */; };
 		D4A4486ECDF96AE03E6D8076 /* QuillApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC2BDDEC6FBD3F6622BF7272 /* QuillApp.swift */; };
 		E373DF40FDE9282567DF0D72 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 088944E6944B6243CD9CB478 /* OnboardingView.swift */; };
@@ -57,6 +58,7 @@
 		2471F8F7FE3B0758FE41E4DB /* OnboardingStepView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStepView.swift; sourceTree = "<group>"; };
 		2748BCCE322766D33EE3732E /* KeyboardShortcuts+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeyboardShortcuts+Extensions.swift"; sourceTree = "<group>"; };
 		353FD7A9B346CDB900B06C7D /* WritingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingModel.swift; sourceTree = "<group>"; };
+		39490C1F09408FE4732F8F29 /* RewriteExamples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RewriteExamples.swift; sourceTree = "<group>"; };
 		397049FA7F36838E96D9CA1A /* WidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetView.swift; sourceTree = "<group>"; };
 		47095D0F67C20FCD41F14FAD /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		484AA150F2FE24D8D2527A1C /* MonitoringViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitoringViewModel.swift; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 			isa = PBXGroup;
 			children = (
 				DF0775DC807662B90B7EE665 /* LanguageDetector.swift */,
+				39490C1F09408FE4732F8F29 /* RewriteExamples.swift */,
 				1842AC875701D2A747B3B69E /* SpellEngine.swift */,
 				353FD7A9B346CDB900B06C7D /* WritingModel.swift */,
 			);
@@ -391,6 +394,7 @@
 				22035CE7C6F52A13E7009C01 /* OverlayController.swift in Sources */,
 				64F4FDE3F39925BE70915525 /* OverlayPanel.swift in Sources */,
 				D4A4486ECDF96AE03E6D8076 /* QuillApp.swift in Sources */,
+				C8C3210A5EEB8BCF7FE11149 /* RewriteExamples.swift in Sources */,
 				3AD3069F5BE6E2B96A29F6C1 /* SettingsStore.swift in Sources */,
 				66AC8F079E3604524EEF3B65 /* SettingsView.swift in Sources */,
 				A06D3350FDEB075085DFDD0A /* SpellEngine.swift in Sources */,

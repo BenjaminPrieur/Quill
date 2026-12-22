@@ -211,7 +211,16 @@ private struct RewriteTab: View {
             do { output = try await rewrite(target.text) } catch { assistant.logModelFailure("Rewriting", error) }
             guard !Task.isCancelled else { return }
             task = nil
-            if let output, !output.isEmpty { result = output } else { failure = "That did not work. Try another option." }
+            if let output, !output.isEmpty {
+                // Showing the same text back looks like nothing happened.
+                if output == target.text.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    failure = "Nothing to change here. Try another style."
+                } else {
+                    result = output
+                }
+            } else {
+                failure = "That did not work. Try another option."
+            }
         }
     }
 
