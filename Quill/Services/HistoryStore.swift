@@ -25,7 +25,7 @@ final class HistoryStore {
         error.wasAccepted = outcome == .accepted
         error.wasDismissed = outcome == .dismissed
         context.insert(error)
-        try? context.save()
+        save()
     }
 
     func recordCheck(milliseconds: Int, characters: Int, corrections: Int, app: String, failed: Bool) {
@@ -33,7 +33,20 @@ final class HistoryStore {
             latencyMs: milliseconds, inputCharCount: characters, correctionCount: corrections,
             sourceApp: app, attempts: 1, wasError: failed
         ))
-        try? context.save()
+        save()
+    }
+
+    private func save() {
+        _ = Diagnostics.attempt("History", "Saving") { try context.save() }
+    }
+
+    /// Numbers only, for the diagnostics export.
+    func checkSummary(since date: Date) -> String {
+        let recent = FetchDescriptor<CheckMetric>(predicate: #Predicate { $0.timestamp >= date })
+        guard let checks = Diagnostics.attempt("History", "Reading checks", { try context.fetch(recent) }) else { return "unreadable" }
+        let latencies = checks.filter { !$0.wasError }.map(\.latencyMs).sorted()
+        let median = latencies.isEmpty ? 0 : latencies[latencies.count / 2]
+        return "\(checks.count) checks, \(checks.filter(\.wasError).count) failed, median \(median) ms, slowest \(latencies.last ?? 0) ms"
     }
 
     // MARK: - Opening
@@ -46,7 +59,9 @@ final class HistoryStore {
         let schema = Schema([GrammarError.self, CheckMetric.self])
         let store = folder.appending(path: "Quill.store")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let container = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store)) {
+        if let container = Diagnostics.attempt("History", "Opening the store", {
+            try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store))
+        }) {
             return container
         }
         // Unreadable: keep the old file next to the new one instead of deleting it.
@@ -55,10 +70,13 @@ final class HistoryStore {
             let file = folder.appending(path: "Quill.store\(suffix)")
             try? FileManager.default.moveItem(at: file, to: folder.appending(path: "Quill-\(stamp).store\(suffix)"))
         }
-        qlog("[History] Store could not be opened and was set aside")
-        if let container = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store)) {
+        Diagnostics.log.write(.error, "History", "The store was set aside and a new one is created")
+        if let container = Diagnostics.attempt("History", "Opening the store", {
+            try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store))
+        }) {
             return container
         }
+        Diagnostics.log.write(.error, "History", "Using a temporary store: history is lost when Quill quits")
         return try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
     }
 }

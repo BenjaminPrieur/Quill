@@ -31,12 +31,31 @@ actor AXWorker {
         AXElement.application(pid).set("AXManualAccessibility", kCFBooleanTrue)
     }
 
-    func readField(pid: pid_t) -> FieldSnapshot? {
-        guard let element = AXElement.application(pid).element(kAXFocusedUIElementAttribute),
-              let context = context(for: element),
-              var text = element.string(kAXValueAttribute),
-              text.utf16.count <= Self.maximumLength,
-              let frame = element.frame, frame.width > 40, frame.height > 10 else { return nil }
+    /// - Parameter app: the app's name, for the log.
+    func readField(pid: pid_t, app: String) -> FieldSnapshot? {
+        let focused = AXElement.application(pid).read(kAXFocusedUIElementAttribute)
+        guard let element = focused.value.flatMap(AXElement.init(value:)) else {
+            // No focused element is normal. An app that does not answer is not.
+            if [.cannotComplete, .apiDisabled, .failure, .notImplemented].contains(focused.status) {
+                logProblem("Field", "\(app): no answer about the focused element (AXError \(focused.status.rawValue))")
+            }
+            return nil
+        }
+        guard let context = context(for: element) else { return nil }
+        let value = element.read(kAXValueAttribute)
+        guard var text = value.value as? String else {
+            logProblem("Field", "\(app): text field without readable text (AXError \(value.status.rawValue))")
+            return nil
+        }
+        guard text.utf16.count <= Self.maximumLength else {
+            logProblem("Field", "\(app): text is longer than \(Self.maximumLength) characters")
+            return nil
+        }
+        guard let frame = element.frame else {
+            logProblem("Field", "\(app): text field without a position")
+            return nil
+        }
+        guard frame.width > 40, frame.height > 10 else { return nil }
 
         // Some web editors expose their placeholder as the value.
         if let placeholder = element.string(kAXPlaceholderValueAttribute), placeholder == text { text = "" }
@@ -47,6 +66,10 @@ actor AXWorker {
             selection: element.range(kAXSelectedTextRangeAttribute),
             frame: frame, visibleFrame: visible.isNull ? .zero : visible, isWeb: context.isWeb
         )
+    }
+
+    private func logProblem(_ area: String, _ message: String) {
+        Diagnostics.log.write(.warning, area, message, atMostEvery: Diagnostics.repeatInterval)
     }
 
     private func context(for element: AXElement) -> Context? {
@@ -80,11 +103,15 @@ actor AXWorker {
     // MARK: - Geometry
 
     /// Line-by-line rectangles for each range. An empty array means "position unknown".
-    func rects(for ranges: [NSRange], in field: FieldSnapshot) -> [[CGRect]] {
+    func rects(for ranges: [NSRange], in field: FieldSnapshot, app: String) -> [[CGRect]] {
         guard !ranges.isEmpty else { return [] }
         let clip = field.visibleFrame.insetBy(dx: -1, dy: -1)
         return ranges.map { range in
             let found = direct(range, field) ?? viaLeaves(range, field)
+            // Checked before clipping: text scrolled out of view does have a position.
+            if found.isEmpty {
+                logProblem("Underlines", "\(app): no position for a suggestion (\(field.isWeb ? "web" : "native") field)")
+            }
             return found.filter { clip.contains(CGPoint(x: $0.midX, y: $0.midY)) }
         }
     }

@@ -12,27 +12,35 @@ enum ReplaceOutcome: Sendable, Equatable {
     case unverified
 }
 
+struct ReplaceResult: Sendable {
+    let outcome: ReplaceOutcome
+    /// The last method tried or the step that failed, for the log.
+    let detail: String
+}
+
 extension AXWorker {
     /// Replaces `range`, but only if it still holds `original`, then re-reads the field to
     /// confirm. Apps often report success without changing anything, so results are never trusted.
-    func replace(_ range: NSRange, original: String, with replacement: String, in field: FieldSnapshot) async -> ReplaceOutcome {
+    func replace(_ range: NSRange, original: String, with replacement: String, in field: FieldSnapshot) async -> ReplaceResult {
         let element = field.element
         guard let before = element.string(kAXValueAttribute),
               NSMaxRange(range) <= before.utf16.count,
-              (before as NSString).substring(with: range) == original else { return .stale }
+              (before as NSString).substring(with: range) == original else { return ReplaceResult(outcome: .stale, detail: "text differs") }
 
         let caret = element.range(kAXSelectedTextRangeAttribute)
         element.set(kAXFocusedAttribute, kCFBooleanTrue)
 
         guard let offset = await select(range, expecting: original, in: before, element: element) else {
             if let caret { element.select(caret) }
-            return .refused
+            return ReplaceResult(outcome: .refused, detail: "could not select the text")
         }
 
+        var method = "no usable method"
         let expected = (before as NSString).replacingCharacters(in: range, with: replacement)
 
         // 1. The native way. Keeps undo and formatting where it works; Chromium ignores it.
         if !field.isWeb {
+            method = "set directly"
             element.set(kAXSelectedTextAttribute, replacement as CFString)
             await waitForChange(element, from: before, timeout: 0.25)
         }
@@ -40,12 +48,14 @@ extension AXWorker {
         //    break: Return sends the message in most chat apps.
         let isShort = replacement.utf16.count <= 120 && !replacement.contains(where: \.isNewline)
         if element.string(kAXValueAttribute) == before, isShort {
+            method = "typed"
             if replacement.isEmpty { press(51, pid: field.pid) } else { type(replacement, pid: field.pid) }
             await waitForChange(element, from: before, timeout: 0.6)
         }
         // 3. Paste, only if the text is still untouched and the right words are still selected.
         if element.string(kAXValueAttribute) == before, !replacement.isEmpty,
            Self.isSelected(original, in: element) {
+            method = "pasted"
             await paste(replacement, pid: field.pid) { [self] in
                 await waitForChange(element, from: before, timeout: 1.0)
             }
@@ -54,11 +64,11 @@ extension AXWorker {
         await settle(element, expected: expected)
         guard let after = element.string(kAXValueAttribute), after != before else {
             if let caret { element.select(caret) }
-            return .refused
+            return ReplaceResult(outcome: .refused, detail: "\(method), no change")
         }
-        guard Self.matches(after, expected) else { return .unverified }
+        guard Self.matches(after, expected) else { return ReplaceResult(outcome: .unverified, detail: method) }
         restore(caret, offset: offset, replaced: range, newLength: replacement.utf16.count, element: element)
-        return .applied
+        return ReplaceResult(outcome: .applied, detail: method)
     }
 
     // MARK: - Selection

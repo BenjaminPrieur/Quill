@@ -52,6 +52,10 @@ Quill/Views/          Overlay, menu bar, history, onboarding
 Quill/Settings/       Preferences
 ```
 
+## Diagnostics
+
+Quill logs problems to `~/Library/Logs/Quill/` and keeps 7 days: failed checks, edits an app refused, fields it could not read, and its own crashes. **Export Diagnostics…** in the menu saves the logs, crash reports and a summary as a zip. Nothing is sent anywhere. The logs name the app involved, never your text.
+
 ## Testing
 
 ```bash

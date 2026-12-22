@@ -50,6 +50,13 @@ final class WritingAssistant {
         isTrusted = AXIsProcessTrusted()
         guard isTrusted, !isRunning else { return }
         isRunning = true
+        Diagnostics.log.write(.info, "Assistant", "Started")
+        tracker.onProblem = { [weak self] problem in
+            guard let self, let app = tracker.app, settings.isActive(for: app.bundleIdentifier) else { return }
+            Diagnostics.log.write(
+                .warning, "Focus", "\(app.localizedName ?? "Unknown app"): \(problem)", atMostEvery: Diagnostics.repeatInterval
+            )
+        }
         tracker.onEvent = { [weak self] in self?.handle($0) }
         tracker.start()
         // Catches what no app notifies about, such as a page moving by itself.
@@ -106,10 +113,12 @@ final class WritingAssistant {
 
     /// Reads the field, one read at a time. Events during a read trigger exactly one more.
     private func read() {
-        guard isRunning, !isApplying, let pid = tracker.app?.processIdentifier, settings.isActive(for: bundleID) else { return }
+        guard isRunning, !isApplying, let app = tracker.app, settings.isActive(for: bundleID) else { return }
+        let pid = app.processIdentifier
+        let name = app.localizedName ?? "Unknown app"
         guard readTask == nil else { needsAnotherRead = true; return }
         readTask = Task {
-            let snapshot = await worker.readField(pid: pid)
+            let snapshot = await worker.readField(pid: pid, app: name)
             readTask = nil
             if pid == tracker.app?.processIdentifier, !isApplying { received(snapshot) }
             if needsAnotherRead { needsAnotherRead = false; read() }
@@ -187,7 +196,13 @@ final class WritingAssistant {
     private func runModel() async {
         guard field != nil else { return }
         refresh() // The pause ended: the last word can be shown now.
-        guard model.status == .ready, model.supports(language) else { activity = .limited; refresh(); return }
+        guard model.status == .ready, model.supports(language) else {
+            let reason = model.status == .ready ? "language \(language ?? "?") is not supported" : model.status.summary
+            Diagnostics.log.write(.warning, "Model", "Spelling only: \(reason)", atMostEvery: Diagnostics.repeatInterval)
+            activity = .limited
+            refresh()
+            return
+        }
         let options = settings.checkOptions
         let caret = field?.caret ?? 0
 
@@ -210,7 +225,7 @@ final class WritingAssistant {
                 // Keep the speller's results for this sentence and move on.
                 document.setModel(document.spellerSuggestions(for: sentence.text), for: sentence.text)
                 log(start, sentence.text, 0, failed: true)
-                qlog("[Model] Proofreading failed: \(type(of: error))")
+                logModelFailure("Proofreading", error)
             }
             refresh()
         }
@@ -219,7 +234,8 @@ final class WritingAssistant {
             for sentence in document.needingClarity(near: caret).prefix(20) {
                 activity = .checking
                 overlay.updateWidget()
-                let rewritten = try? await model.tighten(sentence.text)
+                var rewritten: String?
+                do { rewritten = try await model.tighten(sentence.text) } catch { logModelFailure("Clarity", error) }
                 guard !Task.isCancelled else { return }
                 document.setClarity(rewritten.flatMap { SuggestionBuilder.clarity(sentence: sentence.text, rewritten: $0) }, for: sentence.text)
                 refresh()
@@ -229,12 +245,23 @@ final class WritingAssistant {
         overlay.updateWidget()
     }
 
+    /// Typing cancels requests all the time, so those are not failures.
+    func logModelFailure(_ action: String, _ error: any Error) {
+        guard !Task.isCancelled, !(error is CancellationError) else { return }
+        Diagnostics.log.write(
+            .error, "Model", "\(action) failed in \(appName): \(ErrorSummary.describe(error))", atMostEvery: 60
+        )
+    }
+
     private func isWorthChecking(_ text: String) -> Bool {
         text.count <= 1_500 && text.split(separator: " ").count >= 2 && !ProtectedText.looksLikeCode(text)
     }
 
     private func log(_ start: ContinuousClock.Instant, _ text: String, _ count: Int, failed: Bool) {
         let elapsed = (ContinuousClock.now - start) / .milliseconds(1)
+        if elapsed > Double(Constants.latencyP95WarningMs) {
+            Diagnostics.log.write(.warning, "Model", "Slow check in \(appName): \(Int(elapsed)) ms for \(text.count) characters")
+        }
         history.recordCheck(milliseconds: Int(elapsed), characters: text.count, corrections: count, app: appName, failed: failed)
     }
 
@@ -256,7 +283,7 @@ final class WritingAssistant {
         let current = suggestions
         layoutTask?.cancel()
         layoutTask = Task {
-            let rects = await worker.rects(for: current.map(\.range), in: field)
+            let rects = await worker.rects(for: current.map(\.range), in: field, app: appName)
             guard !Task.isCancelled, self.field == field, self.suggestions == current else { return }
             overlay.show(zip(current, rects).map { OverlayMark(suggestion: $0, rects: $1) }, in: field)
         }
@@ -296,9 +323,15 @@ final class WritingAssistant {
         guard let field, !isApplying else { return false }
         isApplying = true
         overlay.hideMarks()
-        let outcome = await worker.replace(range, original: original, with: replacement, in: field)
+        let start = ContinuousClock.now
+        let result = await worker.replace(range, original: original, with: replacement, in: field)
+        let outcome = result.outcome
         isApplying = false
-        qlog("[Apply] \(outcome) in \(appName)")
+        Diagnostics.log.write(
+            outcome == .applied ? .info : .warning, "Apply",
+            "\(outcome) in \(appName): \(result.detail), \(field.isWeb ? "web" : "native") field, "
+                + "\(original.utf16.count) to \(replacement.utf16.count) characters, \(Int((ContinuousClock.now - start) / .milliseconds(1))) ms"
+        )
         switch outcome {
         case .applied: notice = nil
         case .stale: notice = "The text changed, so nothing was replaced."
@@ -309,7 +342,7 @@ final class WritingAssistant {
             notice = "\(appName) refused the edit. The fix is on your clipboard."
         }
         let message = notice
-        if let fresh = await worker.readField(pid: field.pid) { received(fresh) }
+        if let fresh = await worker.readField(pid: field.pid, app: appName) { received(fresh) }
         notice = message
         lastEdit = .now - .seconds(1)
         refresh()
